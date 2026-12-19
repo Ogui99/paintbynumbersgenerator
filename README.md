@@ -1,4 +1,17 @@
 # Paint by numbers generator
+
+> Fork of [drakarah/paintbynumbersgenerator](https://github.com/drakarah/paintbynumbersgenerator) by **drake7707 (drakarah)**, released under the MIT License (see `LICENSE`). All the core image-processing code is theirs.
+
+## Running this fork locally
+
+Requires Node 20.19+ (`nvm use`).
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static site in dist/
+```
+
 Generate paint by number images (vectorized with SVG) from any input image.
 
 *** This project was a proof of concept for fun back in the day, it is not being actively maintained but feel free to fork and make your own changes.  ***
@@ -118,3 +131,7 @@ To run do `npm install` to restore packages and then `npm start` to start the we
 ## Compiling the cli version
 
 Install pkg first if you don't have it yet `npm install pkg -g`. Then in the root folder run `pkg .`. This will generate the output for linux, windows and macos.
+
+## Third-party notice (this fork)
+
+HEIC/HEIF photos are decoded in the browser with [heic-to](https://github.com/hoppergee/heic-to) (libheif compiled to WebAssembly), licensed under the GNU LGPL v3. It is shipped as a separate, unmodified file that is only downloaded when a HEIC photo is opened.

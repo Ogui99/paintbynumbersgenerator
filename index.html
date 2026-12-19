@@ -1,424 +1,308 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr" theme="light">
 
 <head>
-    <title>Paint by number generator</title>
-    <link rel="stylesheet" href="styles/lib/materialize.min.css">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Peinture par numéros</title>
+    <meta name="description" content="Transformez une photo en feuille de peinture par numéros, directement dans votre navigateur.">
     <link rel='stylesheet' href='styles/main.css' />
 </head>
 
 <body>
-    <div class="container">
-        <div class="row">
-            <h2> Paint by number generator </h2>
-            <span>Paste from clipboard (ctrl+v) to change the image (or browse for a file <input id="file" type="file"
-                    accept="image/x-png,image/gif,image/jpeg"></input>). Large images are very slow to process
-                though.</span>
-            <br />
-            <span>Example images:
-                <a id="lnkTrivial" href="#">trivial</a> -
-                <a id="lnkSmall" href="#">small</a> -
-                <a id="lnkMedium" href="#">medium</a>
-            </span>
+    <header class="app-header">
+        <div class="wrap">
+            <div class="brand">
+                <i class="material-icons brand-icon" aria-hidden="true">palette</i>
+                <div>
+                    <h1>Peinture par numéros</h1>
+                    <p>Transformez une photo en feuille à peindre. Tout se passe dans votre navigateur&nbsp;: votre image n’est jamais envoyée.</p>
+                </div>
+            </div>
         </div>
-        <div class="row">
-            <div class="col s12">
-                <ul class="tabs">
-                    <li class="tab col s2">
-                        <a href="#input-pane">Input</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#options-pane">Options</a>
-                    </li>
-                </ul>
-            </div>
-            <div id="input-pane" class="col s12">
-                <canvas id="canvas"></canvas>
-                <img id="imgTrivial" crossorigin="anonymous" src="https://i.imgur.com/o5CqO57.png"
-                    style="display:none" />
-                <img id="imgSmall" crossorigin="anonymous" src="https://i.imgur.com/YgYLDGP.png" style="display:none" />
+    </header>
 
-                <img id="imgMedium" crossorigin="anonymous" src="https://i.imgur.com/nLeNgYbr.jpg"
-                    style="display:none" />
-            </div>
-            <!-- I suck at materializecss design, in case you haven't noticed yet -->
-            <div id="options-pane" class="col s12">
-                <ul class="collection">
-                    <li class="collection-item">
-                        <div class="row">
-                            <div class="col s3" style="margin-top: 34px;">
-                                <label>
-                                    <input id="chkResizeImage" type="checkbox" checked="checked" />
-                                    <span>Resize image larger than
-                                        <i class="material-icons tooltipped"
-                                            data-tooltip="If checked and the input image is larger than the given dimensions then it will be resized to fit but will maintain its ratio.">info</i>
-                                    </span>
-                                </label>
-                            </div>
-                            <div class="col s2">
-                                <label for="txtResizeWidth">width</label>
-                                <input id="txtResizeWidth" type="number" value="1024" min="1" class="validate">
-                            </div>
-                            <div class="col s2">
-                                <label for="txtResizeHeight">height</label>
-                                <input id="txtResizeHeight" type="number" value="1024" min="1" class="validate">
-                            </div>
+    <main class="wrap layout">
+
+        <!-- ============ Left column: settings ============ -->
+        <aside class="sidebar">
+
+            <section class="panel">
+                <h2><span class="step-nr">1</span> Votre photo</h2>
+
+                <label id="dropZone" class="dropzone" for="file">
+                    <input id="file" type="file" accept="image/png,image/gif,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif">
+                    <div id="input-pane">
+                        <!-- working canvas used by the generator (hidden); the user sees #inputPreview -->
+                        <canvas id="canvas" width="0" height="0"></canvas>
+                        <div id="inputPreviewWrap">
+                            <canvas id="inputPreview"></canvas>
+                            <div id="cropFrame" tabindex="0" role="slider" aria-label="Cadrage : glissez pour choisir la partie gardée" hidden></div>
                         </div>
-                    </li>
-                    <li class="collection-item">
-                        <div class="row">
-                            <div class="input-field col s2">
-                                <input id="txtNrOfClusters" type="number" value="16" min="1" class="validate">
-                                <label for="txtNrOfClusters">Number of colors
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="The number of colors to quantize the image to">info</i>
-                                </label>
-                            </div>
-
-                            <div class="input-field col s2">
-                                <input id="txtClusterPrecision" type="number" value="1" min="1" step="0.05"
-                                    class="validate">
-                                <label for="txtClusterPrecision">Cluster precision
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="The threshold delta distance of the k-means clustering to reach before stopping. Having a bigger value will speed up the clustering but may yield suboptimal clusters.">info</i>
-                                </label>
-                            </div>
-                            
-                            <div class="input-field col s2">
-                                <input id="txtRandomSeed" type="number" value="0" min="0" step="1"
-                                    class="validate">
-                                <label for="txtRandomSeed">Random seed
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="The seed to use for the random number generator to choose the initial centroids for k-means clusering. Using the same seed ensures you will get the same result every time.">info</i>
-                                </label>
-                            </div>
+                        <div id="noImage" class="dropzone-empty">
+                            <i class="material-icons" aria-hidden="true">add_photo_alternate</i>
+                            <strong>Choisir une photo</strong>
+                            <span>ou glissez-la ici, ou collez-la (Ctrl/Cmd + V)</span>
+                            <span class="formats">JPG, PNG, HEIC (iPhone), WebP ou GIF</span>
                         </div>
-                    </li>
-                    <li class="collection-item">
-                        <div class="row">
+                    </div>
+                    <span class="dropzone-change">Changer de photo</span>
+                </label>
+                <p id="cropHint" class="hint" hidden><i class="material-icons tiny-icon" aria-hidden="true">open_with</i> Glissez le cadre pour choisir la partie de la photo à garder.</p>
 
-                            <div class="col s3">
-                                <label>Clustering color space
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="The color space to apply clustering in">info</i>
-                                </label>
-                            </div>
-                            <div class="col s2">
-                                <label>
-                                    <input id="optColorSpaceRGB" name="colorspace" type="radio" checked />
-                                    <span>RGB</span>
-                                </label>
-                            </div>
-                            <div class="col s2">
-                                <label>
-                                    <input id="optColorSpaceHSL" name="colorspace" type="radio" />
-                                    <span>HSL</span>
-                                </label>
-                            </div>
-                            <div class="col s2">
-                                <label>
-                                    <input id="optColorSpaceLAB" name="colorspace" type="radio" />
-                                    <span>Lab</span>
-                                </label>
-                            </div>
+                <p class="hint examples">Pas de photo sous la main&nbsp;? Essayez un exemple&nbsp;:
+                    <a id="lnkTrivial" href="#">simple</a> ·
+                    <a id="lnkSmall" href="#">grenouille</a> ·
+                    <a id="lnkMedium" href="#">détaillé</a>
+                </p>
+                <img id="imgTrivial" crossorigin="anonymous" data-src="https://i.imgur.com/o5CqO57.png" alt="" hidden />
+                <img id="imgSmall" crossorigin="anonymous" data-src="https://i.imgur.com/YgYLDGP.png" alt="" hidden />
+                <img id="imgMedium" crossorigin="anonymous" data-src="https://i.imgur.com/nLeNgYbr.jpg" alt="" hidden />
+            </section>
 
-                            <div class="col s12">
-                                <label for="txtKMeansColorRestrictions">Restrict clustering colors
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="Specify which colors should be used, one per line in 'r,g,b' format. Use // as comment. If no colors are specified no restrictions are applied. Useful if you only have a few colors of paint on hand.">info</i>
-                                </label>
-                                <textarea id="txtKMeansColorRestrictions" class="materialize-textarea validate">
+            <section class="panel">
+                <h2><span class="step-nr">2</span> Le style</h2>
+
+                <div class="presets" role="radiogroup" aria-label="Style">
+                    <label class="preset">
+                        <input id="optPresetWatercolour" name="preset" type="radio" value="watercolour" checked />
+                        <span>
+                            <i class="material-icons" aria-hidden="true">water_drop</i>
+                            <strong>Aquarelle</strong>
+                            <small>Traits gris clair, 10&nbsp;couleurs, grandes zones</small>
+                        </span>
+                    </label>
+                    <label class="preset">
+                        <input id="optPresetClassic" name="preset" type="radio" value="classic" />
+                        <span>
+                            <i class="material-icons" aria-hidden="true">grid_view</i>
+                            <strong>Classique</strong>
+                            <small>Traits noirs, 16&nbsp;couleurs, plus de détails</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="field">
+                    <label for="rngLineGrey">Couleur des traits et des numéros</label>
+                    <div class="grey-slider-row">
+                        <input id="rngLineGrey" type="range" min="0" max="255" step="1" value="187">
+                        <span id="lineGreySwatch" class="swatch" aria-hidden="true"></span>
+                        <code id="lineGreyHex">#BBBBBB</code>
+                    </div>
+                </div>
+
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="txtNrOfClusters">Nombre de couleurs</label>
+                        <input id="txtNrOfClusters" type="number" value="10" min="2" max="64">
+                    </div>
+                    <div class="field">
+                        <label for="txtRemoveFacetsSmallerThan">Taille mini d’une zone (px)</label>
+                        <input id="txtRemoveFacetsSmallerThan" type="number" value="150" min="1">
+                    </div>
+                </div>
+
+                <label class="check fill-page">
+                    <input id="chkFillPage" type="checkbox" />
+                    <span>Remplir la feuille <small class="hint">(recadre la photo au format A4, le haut et le bas ou les côtés sont coupés)</small></span>
+                </label>
+
+                <details class="advanced">
+                    <summary>Réglages avancés</summary>
+
+                    <label class="check">
+                        <input id="chkSmooth" type="checkbox" checked="checked" />
+                        <span>Lisser la photo avant (moins de petites zones parasites)</span>
+                    </label>
+                    <label class="check">
+                        <input id="chkKeepDetails" type="checkbox" checked="checked" />
+                        <span>Garder les petits détails contrastés (pupilles, reflets)</span>
+                    </label>
+                    <label class="check">
+                        <input id="chkResizeImage" type="checkbox" checked="checked" />
+                        <span>Réduire les images plus grandes que&nbsp;:</span>
+                    </label>
+                    <div class="field-grid">
+                        <div class="field">
+                            <label for="txtResizeWidth">Largeur max (px)</label>
+                            <input id="txtResizeWidth" type="number" value="1024" min="1">
+                        </div>
+                        <div class="field">
+                            <label for="txtResizeHeight">Hauteur max (px)</label>
+                            <input id="txtResizeHeight" type="number" value="1024" min="1">
+                        </div>
+                        <div class="field">
+                            <label for="txtClusterPrecision">Précision des couleurs</label>
+                            <input id="txtClusterPrecision" type="number" value="1" min="0.05" step="0.05">
+                        </div>
+                        <div class="field">
+                            <label for="txtRandomSeed">Graine aléatoire (0&nbsp;= au hasard)</label>
+                            <input id="txtRandomSeed" type="number" value="0" min="0" step="1">
+                        </div>
+                        <div class="field">
+                            <label for="txtMaximumNumberOfFacets">Nombre max de zones</label>
+                            <input id="txtMaximumNumberOfFacets" type="number" value="100000" min="1">
+                        </div>
+                        <div class="field">
+                            <label for="txtNarrowPixelStripCleanupRuns">Passes de nettoyage</label>
+                            <input id="txtNarrowPixelStripCleanupRuns" type="number" value="3" min="0">
+                        </div>
+                        <div class="field">
+                            <label for="txtNrOfTimesToHalveBorderSegments">Lissage des contours</label>
+                            <input id="txtNrOfTimesToHalveBorderSegments" type="number" value="2" min="0">
+                        </div>
+                        <div class="field">
+                            <label for="txtGreyThreshold">Seuil des tons neutres (indices)</label>
+                            <input id="txtGreyThreshold" type="number" value="8" min="0" max="50" step="1">
+                        </div>
+                    </div>
+
+                    <fieldset class="radio-group">
+                        <legend>Espace colorimétrique</legend>
+                        <label><input id="optColorSpaceRGB" name="colorspace" type="radio" /><span>RVB</span></label>
+                        <label><input id="optColorSpaceHSL" name="colorspace" type="radio" /><span>TSL</span></label>
+                        <label><input id="optColorSpaceLAB" name="colorspace" type="radio" checked /><span>Lab (recommandé)</span></label>
+                    </fieldset>
+
+                    <fieldset class="radio-group">
+                        <legend>Ordre de suppression des petites zones</legend>
+                        <label><input id="optFacetRemovalLargestToSmallest" name="smallfacetremovalorder" type="radio" checked /><span>Des grandes aux petites</span></label>
+                        <label><input id="optFacetRemovalSmallestToLargest" name="smallfacetremovalorder" type="radio" /><span>Des petites aux grandes</span></label>
+                    </fieldset>
+
+                    <div class="field">
+                        <label for="txtKMeansColorRestrictions">Limiter à ces couleurs (une par ligne au format «&nbsp;r,v,b&nbsp;», // pour commenter)</label>
+                        <textarea id="txtKMeansColorRestrictions" rows="3">
 //0,0,0
 //255,255,255
 </textarea>
+                    </div>
+                </details>
+
+                <button class="btn btn-large btn-block" id="btnProcess" type="button" disabled>
+                    <i class="material-icons left" aria-hidden="true">brush</i><span class="btn-label">Créer ma feuille</span>
+                </button>
+                <p id="presetNote" class="hint center" aria-live="polite">Choisissez d’abord une photo.</p>
+            </section>
+        </aside>
+
+        <!-- ============ Right column: result ============ -->
+        <section class="panel result" id="resultPanel">
+            <div class="result-head">
+                <h2><span class="step-nr">3</span> Le résultat</h2>
+                <div class="view-switch" role="tablist" aria-label="Vue">
+                    <button type="button" role="tab" data-view="sheet" class="active" aria-selected="true">
+                        <i class="material-icons" aria-hidden="true">draw</i>Feuille à peindre</button>
+                    <button type="button" role="tab" data-view="final" aria-selected="false">
+                        <i class="material-icons" aria-hidden="true">auto_awesome</i>Aperçu final</button>
+                    <button type="button" role="tab" data-view="hints" aria-selected="false">
+                        <i class="material-icons" aria-hidden="true">lightbulb</i>Carte d’indices</button>
+                </div>
+            </div>
+
+            <!-- progress -->
+            <div id="progressPanel" class="progress-panel" hidden>
+                <div class="progress-text"><span id="progressLabel">Préparation…</span><span id="progressPct">0&nbsp;%</span></div>
+                <div class="progress overall"><div id="progressOverall" class="determinate" style="width: 0%"></div></div>
+                <div class="status-row" aria-hidden="true">
+                    <div class="status kMeans" data-label="Recherche des couleurs"><div class="progress"><div id="statusKMeans" class="determinate" style="width: 0%"></div></div></div>
+                    <div class="status facetBuilding" data-label="Découpage en zones"><div class="progress"><div id="statusFacetBuilding" class="determinate" style="width: 0%"></div></div></div>
+                    <div class="status facetReduction" data-label="Fusion des petites zones"><div class="progress"><div id="statusFacetReduction" class="determinate" style="width: 0%"></div></div></div>
+                    <div class="status facetBorderPath" data-label="Tracé des contours"><div class="progress"><div id="statusFacetBorderPath" class="determinate" style="width: 0%"></div></div></div>
+                    <div class="status facetBorderSegmentation" data-label="Lissage des contours"><div class="progress"><div id="statusFacetBorderSegmentation" class="determinate" style="width: 0%"></div></div></div>
+                    <div class="status facetLabelPlacement" data-label="Placement des numéros"><div class="progress"><div id="statusFacetLabelPlacement" class="determinate" style="width: 0%"></div></div></div>
+                    <div class="status SVGGenerate" data-label="Dessin de la feuille"><div class="progress"><div id="statusSVGGenerate" class="determinate" style="width: 0%"></div></div></div>
+                </div>
+            </div>
+
+            <!-- empty state -->
+            <div id="emptyState" class="empty-state">
+                <i class="material-icons" aria-hidden="true">image</i>
+                <p><strong>Votre feuille apparaîtra ici.</strong></p>
+                <p class="hint">Choisissez une photo, un style, puis cliquez sur «&nbsp;Créer ma feuille&nbsp;».</p>
+            </div>
+
+            <!-- views -->
+            <div id="views" hidden>
+                <div class="view" data-view="sheet">
+                    <div id="svgContainer"></div>
+                    <details class="display-options">
+                        <summary>Options d’affichage</summary>
+                        <div class="display-grid">
+                            <label class="check"><input id="chkShowLabels" type="checkbox" checked="checked" /><span>Numéros</span></label>
+                            <label class="check"><input id="chkShowBorders" type="checkbox" checked="checked" /><span>Traits</span></label>
+                            <label class="check"><input id="chkFillFacets" type="checkbox" /><span>Remplir en couleur</span></label>
+                            <div class="field inline">
+                                <label for="txtLabelFontSize">Taille des numéros (%)</label>
+                                <input id="txtLabelFontSize" type="number" value="50" min="1" max="100">
+                            </div>
+                            <div class="field inline">
+                                <label for="txtSizeMultiplier">Échelle SVG / PNG</label>
+                                <input id="txtSizeMultiplier" type="number" value="3" min="1">
                             </div>
                         </div>
-                    </li>
-                    <li class="collection-item">
-                        <div class="row">
-                            <div class="input-field col s4">
-                                <input id="txtNarrowPixelStripCleanupRuns" type="number" value="3" min="0"
-                                    class="validate">
-                                <label for="txtNarrowPixelStripCleanupRuns">Number of runs for narrow pixel cleanup
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="Narrow pixel cleanup removes strips of single pixel rows, which would make some facets have some borders segments that are way too narrow to be useful. The small facet removal can introduce new narrow pixel strips, so this is repeated in a few iterative runs.">info</i>
-                                </label>
-                            </div>
-                            <div class="input-field col s4">
-                                <input id="txtRemoveFacetsSmallerThan" type="number" value="20" min="1"
-                                    class="validate">
-                                <label for="txtRemoveFacetsSmallerThan">Remove small facets smaller than (pixels)
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="Removes any facets that are smaller than the given amount of pixels. Lowering the value will create more detailed results but might be much harder to actually paint due to their size.">info</i>
-                                </label>
-                            </div>
-                            <div class="input-field col s4">
-                                <input id="txtMaximumNumberOfFacets" type="number" value="100000" min="1"
-                                    class="validate">
-                                <label for="txtMaximumNumberOfFacets">Maximum number of facets
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="If there are more facets than the given maximum number, keep removing the smallest facets until the limit is reached">info</i>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="input-field col s6">
-                                <div class="row">
-                                    <div class="col s4">
-                                        <label>Small facet removal order
-                                            <i class="material-icons tooltipped"
-                                                data-tooltip="Largest to smallest will prevent boundaries from warping the shapes because the smaller facets act as border anchorpoints but can be considerably slower">info</i>
-                                        </label>
-                                    </div>
-                                    <div class="col s4">
-                                        <label>
-                                            <input id="optFacetRemovalLargestToSmallest" name="smallfacetremovalorder"
-                                                type="radio" checked />
-                                            <span>Largest to smallest</span>
-                                        </label>
-                                    </div>
-                                    <div class="col s4">
-                                        <label>
-                                            <input id="optFacetRemovalSmallestToLargest" name="smallfacetremovalorder"
-                                                type="radio" />
-                                            <span>Smallest to largest</span>
-                                        </label>
-                                    </div>
-                                </div>
-                            </div>
+                    </details>
+                </div>
 
-                        </div>
-                    </li>
-                    <li class="collection-item">
-                        <div class="row">
-                            <div class="input-field col s5">
-                                <input id="txtNrOfTimesToHalveBorderSegments" type="number" value="2" min="0"
-                                    class="validate">
-                                <label for="txtNrOfTimesToHalveBorderSegments">Amount of times to halve border segment
-                                    complexity)
-                                    <i class="material-icons tooltipped"
-                                        data-tooltip="Reducing the amount of points in a border segment (using haar wavelet reduction) will smooth out the quadratic curve more but at a loss of detail. <br/>A segment (shared border with a facet) will always retain its start and end point.">info</i>
-                                </label>
-                            </div>
-                        </div>
-                    </li>
-                </ul>
+                <div class="view" data-view="final" hidden>
+                    <canvas id="finalPreview" aria-label="Aperçu du tableau terminé"></canvas>
+                    <div class="final-options">
+                        <label class="check"><input id="chkWatercolourEffect" type="checkbox" checked="checked" /><span>Effet aquarelle</span></label>
+                        <span class="hint">Une idée du tableau une fois peint. Les vraies couleurs dépendront de vos mélanges.</span>
+                    </div>
+                    <h3>Palette</h3>
+                    <div id="palette" class="palette"></div>
+                </div>
 
+                <div class="view" data-view="hints" hidden>
+                    <p class="hint">Les zones d’une même ligne sont des nuances d’une même famille de couleur, de la plus claire à la plus foncée. Les couleurs elles-mêmes ne sont jamais montrées.</p>
+                    <ol id="hintCard" class="hint-card"></ol>
+                </div>
+
+                <div class="downloads">
+                    <button type="button" class="btn" id="btnDownloadPDF">
+                        <i class="material-icons left" aria-hidden="true">picture_as_pdf</i>PDF à imprimer (3&nbsp;pages)</button>
+                    <button type="button" class="btn btn-tonal" id="btnDownloadPreview">
+                        <i class="material-icons left" aria-hidden="true">download</i>Aperçu final (PNG)</button>
+                    <div class="more-downloads">
+                        <span class="hint">Autres formats&nbsp;:</span>
+                        <a href="#" id="btnDownloadSVG">SVG</a>
+                        <a href="#" id="btnDownloadPNG">PNG</a>
+                        <a href="#" id="btnDownloadPalettePNG">Palette</a>
+                    </div>
+                </div>
+                <label class="check pdf-option">
+                    <input id="chkPdfPreview" type="checkbox" />
+                    <span>Ajouter l’aperçu final sur la page des indices du PDF</span>
+                </label>
+                <p class="hint small">Le PDF contient&nbsp;: 1) les contours légers sur lesquels peindre, 2) la carte numérotée, 3) la carte d’indices (avec l’aperçu final si vous cochez la case). Les traits et numéros des pages 1 et 2 prennent la couleur choisie avec le curseur.</p>
             </div>
 
-            <div class="col s12">
-                <a class="waves-effect waves-light btn" id="btnProcess">Process image</a>
-            </div>
-        </div>
-
-        <div class="row">
-
-            <div class="col s2">
-                <div class="status kMeans">
-                    K-means clustering
-                    <div class="progress">
-                        <div id="statusKMeans" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col s2">
-                <div class="status facetBuilding">
-                    Facet building
-                    <div class="progress">
-                        <div id="statusFacetBuilding" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col s2">
-                <div class="status facetReduction">
-                    Small facet pruning
-                    <div class="progress">
-                        <div id="statusFacetReduction" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col s2">
-                <div class="status facetBorderPath">
-                    Border detection
-                    <div class="progress">
-                        <div id="statusFacetBorderPath" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col s2">
-                <div class="status facetBorderSegmentation">
-                    Border segmentation
-                    <div class="progress">
-                        <div id="statusFacetBorderSegmentation" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col s2">
-                <div class="status facetLabelPlacement">
-                    Label placement
-                    <div class="progress">
-                        <div id="statusFacetLabelPlacement" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col s2">
-                <div class="status SVGGenerate">
-                    SVG generation
-                    <div class="progress">
-                        <div id="statusSVGGenerate" class="determinate" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col s12">
+            <details class="tech">
+                <summary>Étapes techniques</summary>
                 <ul id="tabsOutput" class="tabs">
-                    <li class="tab col s2">
-                        <a href="#kmeans-pane">Quantized image</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#reduction-pane">Facet reduction</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#borderpath-pane">Border tracing</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#bordersegmentation-pane">Border segmentation</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#labelplacement-pane">Label placement</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#output-pane">Output</a>
-                    </li>
-                    <li class="tab col s2">
-                        <a href="#log-pane">Log</a>
-                    </li>
+                    <li class="tab"><a class="active" href="#kmeans-pane">Couleurs</a></li>
+                    <li class="tab"><a href="#reduction-pane">Zones</a></li>
+                    <li class="tab"><a href="#borderpath-pane">Contours</a></li>
+                    <li class="tab"><a href="#bordersegmentation-pane">Lissage</a></li>
+                    <li class="tab"><a href="#labelplacement-pane">Numéros</a></li>
+                    <li class="tab"><a href="#log-pane">Journal</a></li>
                 </ul>
-            </div>
-            <div id="kmeans-pane" class="col s12">
-                <canvas id="cKMeans"></canvas>
-            </div>
-            <div id="reduction-pane" class="col s12">
-                <canvas id="cReduction"></canvas>
-            </div>
-            <div id="borderpath-pane" class="col s12">
-                <canvas id="cBorderPath"></canvas>
-            </div>
-            <div id="bordersegmentation-pane" class="col s12">
-                <canvas id="cBorderSegmentation"></canvas>
-            </div>
-            <div id="labelplacement-pane" class="col s12">
-                <canvas id="cLabelPlacement"></canvas>
-            </div>
+                <div id="kmeans-pane" class="pane"><canvas id="cKMeans"></canvas></div>
+                <div id="reduction-pane" class="pane"><canvas id="cReduction"></canvas></div>
+                <div id="borderpath-pane" class="pane"><canvas id="cBorderPath"></canvas></div>
+                <div id="bordersegmentation-pane" class="pane"><canvas id="cBorderSegmentation"></canvas></div>
+                <div id="labelplacement-pane" class="pane"><canvas id="cLabelPlacement"></canvas></div>
+                <div id="log-pane" class="pane"><div id="log"></div></div>
+            </details>
+        </section>
+    </main>
 
-            <div id="output-pane" class="col s12">
-                <div class="row">
-                    <div class="col s2">
-                        <label>SVG Render options</label>
-                    </div>
-                    <div class="col s2">
-                        <label>
-                            <input id="chkShowLabels" type="checkbox" checked="checked" />
-                            <span>Show labels</span>
-                        </label>
-                    </div>
-                    <div class="col s2">
-                        <label>
-                            <input id="chkFillFacets" type="checkbox" checked="checked" />
-                            <span>Fill facets</span>
-                        </label>
-                    </div>
-                    <div class="col s2">
+    <footer class="wrap app-footer">
+        Version modifiée de <a href="https://github.com/drakarah/paintbynumbersgenerator">Paint by numbers generator</a> de drake7707, sous licence MIT.
+    </footer>
 
-                        <label>
-                            <input id="chkShowBorders" type="checkbox" checked="checked" />
-                            <span>Show borders</span>
-                        </label>
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="col s3">
-                        <div class="input-field">
-                            <input placeholder="SVG Size multiplier" id="txtSizeMultiplier" type="number" value="3"
-                                min="1" class="validate">
-                            <label for="txtSizeMultiplier">SVG size multiplier
-                                <i class="material-icons tooltipped"
-                                    data-tooltip="Increases the SVG size compared to the original image, useful when the labels don't fit inside the tiny segments">info</i>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="col s3">
-                        <div class="input-field">
-                            <input placeholder="Label font size" id="txtLabelFontSize" type="number" value="50" min="1"
-                                max="100">
-                            <label for="txtLabelFontSize">Label font size
-                                <i class="material-icons tooltipped"
-                                    data-tooltip="Font size of the color number labels in each facet, in percentage relative to the largest circle found inside a facet.">info</i>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="col s3">
-                        <div class="input-field">
-                            <input placeholder="Label font size" id="txtLabelFontColor" type="text" value="#000">
-                            <label for="txtLabelFontColor">Label font color
-                                <i class="material-icons tooltipped"
-                                    data-tooltip="Font color of the color number labels in each facet">info</i>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <div class="row">
-                    <div id="palette" class="palette">
-
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="col s12">
-                        <div id="svgContainer">
-
-                        </div>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col s3">
-                        <a class="waves-effect waves-light btn" id="btnDownloadSVG">Download SVG</a>
-                    </div>
-                    <div class="col s3">
-                        <a class="waves-effect waves-light btn" id="btnDownloadPNG">Download PNG</a>
-                    </div>
-                    <div class="col s3">
-                        <a class="waves-effect waves-light btn" id="btnDownloadPalettePNG">Download palette</a>
-                    </div>
-                </div>
-            </div>
-
-            <div id="log-pane" class="col s12">
-                <div class="row">
-                    <div class="col s12">
-                        <div id="log"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="scripts/lib/saveSvgAsPng.js"></script>
-    <script src="scripts/lib/require.js"></script>
-    <script src="scripts/lib/jquery-1.11.0.min.js"></script>
-    <script src="scripts/lib/materialize.min.js"></script>
-    <script src='scripts/main.js'></script>
-    <script>
-        requirejs(['main'], function (MyApp) {
-
-        });
-    </script>
+    <script type="module" src="/src/main.ts"></script>
 </body>
 
 </html>

@@ -1,7 +1,7 @@
 /**
  * Facet management from the process, anything from construction, reduction and border tracing etc.
  */
-import { FacetBoundarySegment } from "./FacetBorderSegmenter";
+import { FacetBoundarySegment } from "./facetBorderSegmenter";
 import { BoundingBox } from "./structs/boundingbox";
 import { Point } from "./structs/point";
 import { Uint32Array2D } from "./structs/typedarrays";
@@ -147,4 +147,13 @@ export class FacetResult {
 
     public width!: number;
     public height!: number;
+}
+
+/** Colour indices that still appear on the final map (some can vanish during small-zone pruning). */
+export function usedColorIndices(facetResult: FacetResult): number[] {
+    const used = new Set<number>();
+    for (const f of facetResult.facets) {
+        if (f != null && f.borderSegments.length > 0) { used.add(f.color); }
+    }
+    return [...used].sort((a, b) => a - b);
 }

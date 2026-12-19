@@ -66,10 +66,41 @@ export class KMeans {
         }
     }
 
+    /**
+     * k-means++ initialisation: each new starting centroid is picked with a probability
+     * proportional to (pixel weight × squared distance to the nearest centroid so far).
+     * Starting colours are therefore spread across the image's colours, so small but very
+     * different colours (black pupils, a bright eye) are not swallowed by the dominant ones.
+     * Uses the seeded generator, so a fixed seed gives a repeatable result.
+     */
     private initCentroids() {
-        for (let i: number = 0; i < this.k; i++) {
-            this.centroids.push(this.points[Math.floor(this.points.length * this.random.next())]);
+        const n = this.points.length;
+        const pickWeighted = (scores: Float64Array, total: number) => {
+            let r = this.random.next() * total;
+            for (let i = 0; i < n; i++) {
+                r -= scores[i];
+                if (r <= 0) { return i; }
+            }
+            return n - 1;
+        };
+        const nearest = new Float64Array(n).fill(Number.MAX_VALUE);
+        const scores = new Float64Array(n);
+        let total = 0;
+        for (let i = 0; i < n; i++) { scores[i] = this.points[i].weight; total += scores[i]; }
+        let chosen = pickWeighted(scores, total);
+        for (let c: number = 0; c < this.k; c++) {
+            const centroid = this.points[chosen];
+            this.centroids.push(new Vector(centroid.values.slice(), centroid.weight));
             this.pointsPerCategory.push([]);
+            if (c === this.k - 1) { break; }
+            total = 0;
+            for (let i = 0; i < n; i++) {
+                const d = this.points[i].distanceTo(centroid);
+                if (d * d < nearest[i]) { nearest[i] = d * d; }
+                scores[i] = this.points[i].weight * nearest[i];
+                total += scores[i];
+            }
+            chosen = total > 0 ? pickWeighted(scores, total) : Math.floor(n * this.random.next());
         }
     }
 

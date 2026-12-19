@@ -3,13 +3,14 @@ import { delay, IMap, RGB } from "./common";
 import { FacetCreator } from "./facetCreator";
 import { Facet, FacetResult } from "./facetmanagement";
 import { BooleanArray2D, Uint8Array2D } from "./structs/typedarrays";
+import { rgb2lab } from "./lib/colorconversion";
 
 export class FacetReducer {
 
     /**
      *  Remove all facets that have a pointCount smaller than the given number.
      */
-    public static async reduceFacets(smallerThan: number, removeFacetsFromLargeToSmall: boolean, maximumNumberOfFacets: number, colorsByIndex: RGB[], facetResult: FacetResult, imgColorIndices: Uint8Array2D, onUpdate: ((progress: number) => void) | null = null) {
+    public static async reduceFacets(smallerThan: number, removeFacetsFromLargeToSmall: boolean, maximumNumberOfFacets: number, colorsByIndex: RGB[], facetResult: FacetResult, imgColorIndices: Uint8Array2D, onUpdate: ((progress: number) => void) | null = null, keepContrastingDetails: boolean = false) {
         const visitedCache = new BooleanArray2D(facetResult.width, facetResult.height);
 
         // build the color distance matrix, which describes the distance of each color to each other
@@ -25,11 +26,14 @@ export class FacetReducer {
             facetProcessingOrder.reverse();
         }
 
+        const labDistances = keepContrastingDetails ? FacetReducer.buildLabDistanceMatrix(colorsByIndex) : null;
+
         let curTime = new Date().getTime();
         for (let fidx: number = 0; fidx < facetProcessingOrder.length; fidx++) {
             const f = facetResult.facets[facetProcessingOrder[fidx]];
             // facets can be removed by merging by others due to a previous facet deletion
-            if (f != null && f.pointCount < smallerThan) {
+            if (f != null && f.pointCount < smallerThan &&
+                !(labDistances != null && FacetReducer.isContrastingDetail(f, smallerThan, facetResult, labDistances))) {
                 FacetReducer.deleteFacet(f.id, facetResult, imgColorIndices, colorDistances, visitedCache);
 
                 if (new Date().getTime() - curTime > 500) {
@@ -76,6 +80,38 @@ export class FacetReducer {
         if (onUpdate != null) {
             onUpdate(1);
         }
+    }
+
+    /** Perceptual (CIE Lab) distance between every pair of palette colours. */
+    private static buildLabDistanceMatrix(colorsByIndex: RGB[]): number[][] {
+        const labs = colorsByIndex.map((c) => rgb2lab(c));
+        return labs.map((a) => labs.map((b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)));
+    }
+
+    /**
+     * A small zone is worth keeping when it is a real feature rather than noise:
+     * - not tiny (at least 20% of the minimum size, and at least 25 px),
+     * - compact, not a thin line such as a whisker or a hair (it fills a good part of its
+     *   bounding box and is at least 4 px across),
+     * - and clearly different from its surroundings (ΔE ≥ 30 from every larger neighbour),
+     *   like a pupil in an eye. Smaller neighbours (a reflection inside the pupil, a slightly
+     *   different dark core) are ignored: they will merge into the kept zone.
+     */
+    private static isContrastingDetail(f: Facet, smallerThan: number, facetResult: FacetResult, labDistances: number[][]): boolean {
+        if (f.pointCount < Math.max(25, smallerThan * 0.2)) { return false; }
+        const bw = f.bbox.width, bh = f.bbox.height;
+        if (Math.min(bw, bh) < 4 || f.pointCount / (bw * bh) < 0.3) { return false; }
+        if (f.neighbourFacetsIsDirty || f.neighbourFacets == null) {
+            FacetCreator.buildFacetNeighbour(f, facetResult);
+        }
+        const neighbours = f.neighbourFacets!.map((n) => facetResult.facets[n]).filter((nf) => nf != null) as Facet[];
+        if (neighbours.length === 0) { return false; }
+        const larger = neighbours.filter((nf) => nf.pointCount >= f.pointCount);
+        const context = larger.length > 0 ? larger : neighbours;
+        for (const nf of context) {
+            if (labDistances[f.color][nf.color] < 30) { return false; }
+        }
+        return true;
     }
 
     // /**

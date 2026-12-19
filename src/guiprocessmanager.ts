@@ -2,6 +2,8 @@
  * Module that manages the GUI when processing
  */
 
+import $ from "jquery";
+import { Tabs } from "@materializecss/materialize";
 import { ColorMapResult, ColorReducer } from "./colorreductionmanagement";
 import { CancellationToken, delay, IMap, RGB } from "./common";
 import { FacetBorderSegmenter } from "./facetBorderSegmenter";
@@ -13,6 +15,11 @@ import { FacetReducer } from "./facetReducer";
 import { time, timeEnd } from "./gui";
 import { Settings } from "./settings";
 import { Point } from "./structs/point";
+
+/** Number printed on the map for a palette index (1-based, friendlier on paper). */
+export function zoneLabel(colorIndex: number): number {
+    return colorIndex + 1;
+}
 
 export class ProcessResult {
     public facetResult!: FacetResult;
@@ -59,7 +66,7 @@ export class GUIProcessManager {
         $(".status .progress .determinate").css("width", "0px");
         $(".status").removeClass("complete");
 
-        const tabsOutput = M.Tabs.getInstance(document.getElementById("tabsOutput")!);
+        const tabsOutput = Tabs.getInstance(document.getElementById("tabsOutput")!);
 
         // k-means clustering
         const kmeansImgData = await GUIProcessManager.processKmeansClustering(imgData, tabsOutput, ctx, settings, cancellationToken);
@@ -108,7 +115,7 @@ export class GUIProcessManager {
         return processResult;
     }
 
-    private static async processKmeansClustering(imgData: ImageData, tabsOutput: M.Tabs, ctx: CanvasRenderingContext2D,
+    private static async processKmeansClustering(imgData: ImageData, tabsOutput: Tabs, ctx: CanvasRenderingContext2D,
         settings: Settings, cancellationToken: CancellationToken) {
         time("K-means clustering");
 
@@ -157,7 +164,7 @@ export class GUIProcessManager {
         return facetResult;
     }
 
-    private static async processFacetReduction(facetResult: FacetResult, tabsOutput: M.Tabs, settings: Settings, colormapResult: ColorMapResult, cancellationToken: CancellationToken) {
+    private static async processFacetReduction(facetResult: FacetResult, tabsOutput: Tabs, settings: Settings, colormapResult: ColorMapResult, cancellationToken: CancellationToken) {
         time("Facet reduction");
         const cReduction = document.getElementById("cReduction") as HTMLCanvasElement;
         cReduction.width = facetResult.width;
@@ -186,13 +193,13 @@ export class GUIProcessManager {
                 }
             }
             ctxReduction.putImageData(reductionImgData, 0, 0);
-        });
+        }, settings.keepContrastingDetails);
         $(".status").removeClass("active");
         $(".status.facetReduction").addClass("complete");
         timeEnd("Facet reduction");
     }
 
-    private static async processFacetBorderTracing(tabsOutput: M.Tabs, facetResult: FacetResult, cancellationToken: CancellationToken) {
+    private static async processFacetBorderTracing(tabsOutput: Tabs, facetResult: FacetResult, cancellationToken: CancellationToken) {
         time("Facet border tracing");
         tabsOutput.select("borderpath-pane");
         const cBorderPath = document.getElementById("cBorderPath") as HTMLCanvasElement;
@@ -224,7 +231,7 @@ export class GUIProcessManager {
         timeEnd("Facet border tracing");
     }
 
-    private static async processFacetBorderSegmentation(facetResult: FacetResult, tabsOutput: M.Tabs, settings: Settings, cancellationToken: CancellationToken) {
+    private static async processFacetBorderSegmentation(facetResult: FacetResult, tabsOutput: Tabs, settings: Settings, cancellationToken: CancellationToken) {
         time("Facet border segmentation");
         const cBorderSegment = document.getElementById("cBorderSegmentation") as HTMLCanvasElement;
         cBorderSegment.width = facetResult.width;
@@ -260,7 +267,7 @@ export class GUIProcessManager {
         return cBorderSegment;
     }
 
-    private static async processFacetLabelPlacement(facetResult: FacetResult, cBorderSegment: HTMLCanvasElement, tabsOutput: M.Tabs, cancellationToken: CancellationToken) {
+    private static async processFacetLabelPlacement(facetResult: FacetResult, cBorderSegment: HTMLCanvasElement, tabsOutput: Tabs, cancellationToken: CancellationToken) {
         time("Facet label placement");
         const cLabelPlacement = document.getElementById("cLabelPlacement") as HTMLCanvasElement;
         cLabelPlacement.width = facetResult.width;
@@ -293,11 +300,12 @@ export class GUIProcessManager {
     /**
      *  Creates a vector based SVG image of the facets with the given configuration
      */
-    public static async createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 50, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null) {
+    public static async createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 50, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null, strokeColor: string = "#000") {
         const xmlns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(xmlns, "svg");
         svg.setAttribute("width", sizeMultiplier * facetResult.width + "");
         svg.setAttribute("height", sizeMultiplier * facetResult.height + "");
+        svg.setAttribute("viewBox", `0 0 ${sizeMultiplier * facetResult.width} ${sizeMultiplier * facetResult.height}`);
 
         let count = 0;
         for (const f of facetResult.facets) {
@@ -339,7 +347,7 @@ export class GUIProcessManager {
                 svgPath.setAttribute("d", data);
 
                 if (stroke) {
-                    svgPath.style.stroke = "#000";
+                    svgPath.style.stroke = strokeColor;
                 } else {
                     // make the border the same color as the fill color if there is no border stroke
                     // to not have gaps in between facets
@@ -385,13 +393,14 @@ export class GUIProcessManager {
                 if (addColorLabels) {
                     const txt = document.createElementNS(xmlns, "text");
                     txt.setAttribute("font-family", "Tahoma");
-                    const nrOfDigits = (f.color + "").length;
+                    const labelText = zoneLabel(f.color) + "";
+                    const nrOfDigits = labelText.length;
                     txt.setAttribute("font-size", (fontSize / nrOfDigits) + "");
                     txt.setAttribute("dominant-baseline", "middle");
                     txt.setAttribute("text-anchor", "middle");
                     txt.setAttribute("fill", fontColor);
 
-                    txt.textContent = f.color + "";
+                    txt.textContent = labelText;
 
                     const subsvg = document.createElementNS(xmlns, "svg");
                     subsvg.setAttribute("width", f.labelBounds.width * sizeMultiplier + "");

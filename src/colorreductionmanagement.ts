@@ -7,6 +7,7 @@ import { hslToRgb, lab2rgb, rgb2lab, rgbToHsl } from "./lib/colorconversion";
 import { ClusteringColorSpace, Settings } from "./settings";
 import { Uint8Array2D } from "./structs/typedarrays";
 import { Random } from "./random";
+import { bilateralSmooth } from "./lib/smoothing";
 
 export class ColorMapResult {
     public imgColorIndices!: Uint8Array2D;
@@ -61,6 +62,9 @@ export class ColorReducer {
      *  k clusters and then output the result to the given outputImgData
      */
     public static async applyKMeansClustering(imgData: ImageData, outputImgData: ImageData, ctx: CanvasRenderingContext2D, settings: Settings, onUpdate: ((kmeans: KMeans) => void) | null = null) {
+        if (settings.smoothBeforeClustering) {
+            imgData = bilateralSmooth(imgData);
+        }
         const vectors: Vector[] = [];
         let idx = 0;
         let vIdx = 0;

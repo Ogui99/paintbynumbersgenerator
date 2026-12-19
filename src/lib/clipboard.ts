@@ -151,6 +151,7 @@ export class Clipboard {
                 self.ctx.clearRect(0, 0, self.canvas.width, self.canvas.height);
             }
             self.ctx.drawImage(pastedImage, 0, 0);
+            self.canvas.dispatchEvent(new Event("imagepasted"));
         };
         pastedImage.src = source;
     }
