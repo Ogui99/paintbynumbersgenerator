@@ -1,6 +1,8 @@
 # Paint by numbers generator
 
 > Fork of [drakarah/paintbynumbersgenerator](https://github.com/drakarah/paintbynumbersgenerator) by **drake7707 (drakarah)**, released under the MIT License (see `LICENSE`). All the core image-processing code is theirs.
+>
+> **Live site:** https://ogui99.github.io/paintbynumbersgenerator/
 
 ## Running this fork locally
 
@@ -18,7 +20,9 @@ Generate paint by number images (vectorized with SVG) from any input image.
 
 ## Demo
 
-Try it out [here](https://drakarah.github.io/paintbynumbersgenerator/index.html)
+This fork (French, watercolour preset, hint card, PDF export): **[ogui99.github.io/paintbynumbersgenerator](https://ogui99.github.io/paintbynumbersgenerator/)**
+
+Original version by drake7707: [drakarah.github.io/paintbynumbersgenerator](https://drakarah.github.io/paintbynumbersgenerator/index.html)
 
 ### CLI Version
 
