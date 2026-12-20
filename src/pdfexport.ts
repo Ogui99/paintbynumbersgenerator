@@ -1,5 +1,5 @@
 /**
- * 3-page A4 PDF, generated entirely in the browser with jsPDF (vector output):
+ * 3-page PDF (A3, A4, A5 or square), generated entirely in the browser with jsPDF (vector output):
  *   1. faint outlines only (the sheet to paint on)
  *   2. numbered map (reference)
  *   3. hint card
@@ -8,9 +8,12 @@
 import { jsPDF } from "jspdf";
 import { RGB } from "./common";
 import { FacetResult, usedColorIndices } from "./facetmanagement";
+import { MAP_MARGIN, PAPER_SIZES, PaperFormat } from "./paper";
 import { buildHintGroups, defaultHintCardOptions, hintCardIntro, hintCardLines } from "./hintcard";
 
 export interface PdfOptions {
+    /** Paper size of every page. */
+    paper: PaperFormat;
     /** Outline colour for page 1, e.g. "#BBBBBB". */
     faintColor: string;
     /** Line and number colour for page 2. */
@@ -26,8 +29,6 @@ export interface PdfOptions {
 }
 
 const MARGIN = 12; // mm, hint card page
-/** Map pages: 10 mm on every side, a safe print margin for home and office printers. */
-const MAP_MARGIN = 10; // keep in sync with A4_PRINTABLE_RATIO in gui.ts
 const PT_PER_MM = 72 / 25.4;
 
 /** Largest size that fits inside the print margins, centred on the page, aspect ratio kept. */
@@ -93,7 +94,9 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
     const w = facetResult.width;
     const h = facetResult.height;
     const orientation = w > h ? "landscape" : "portrait";
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation, compress: true, floatPrecision: 2 });
+    const size = PAPER_SIZES[opts.paper];
+    const format = [size.width, size.height];
+    const doc = new jsPDF({ unit: "mm", format, orientation, compress: true, floatPrecision: 2 });
 
     // Page 1: faint outlines only
     {
@@ -102,7 +105,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
     }
 
     // Page 2: numbered map
-    doc.addPage("a4", orientation);
+    doc.addPage(format, orientation);
     {
         // No caption: like page 1, this page can be painted on directly.
         const { scale, offsetX, offsetY } = fitImage(doc, w, h);
@@ -111,7 +114,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
     }
 
     // Page 3: hint card
-    doc.addPage("a4", "portrait");
+    doc.addPage(format, "portrait");
     {
         const groups = buildHintGroups(colorsByIndex, usedColorIndices(facetResult), opts.labelOf,
             { ...defaultHintCardOptions, neutralChroma: opts.neutralChroma });
@@ -134,7 +137,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
         for (const line of lines) {
             const wrapped = doc.splitTextToSize(line, pageW - 2 * MARGIN - 6) as string[];
             if (y + wrapped.length * 7 > pageH - MARGIN - 10) {
-                doc.addPage("a4", "portrait");
+                doc.addPage(format, "portrait");
                 y = MARGIN + 10;
             }
             doc.setFillColor("#2e7d32");
@@ -149,7 +152,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
             let top = y + 6;
             if (pageH - MARGIN - footerSpace - (top + 8) < minHeight) {
                 addFooter(doc);
-                doc.addPage("a4", "portrait");
+                doc.addPage(format, "portrait");
                 top = MARGIN + 6;
             }
             doc.setTextColor("#1b5e20");

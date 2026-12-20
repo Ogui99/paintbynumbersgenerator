@@ -5,7 +5,7 @@ import "material-icons/iconfont/material-icons.css";
 import {
     applyLineColorToPreview, applyPreset, downloadFinalPreview, downloadPalettePng, downloadPDF, downloadPNG, downloadSVG,
     drawToInputCanvas, hasResult, loadExample, moveCropBy, onImageReady, PresetName, process, renderFinal, renderHintCard, showView,
-    updateCropFrame,
+    updateCropFrame, updatePaperTexts,
     updateOutput, ViewName,
 } from "./gui";
 import { Clipboard } from "./lib/clipboard";
@@ -73,6 +73,13 @@ $(document).ready(function () {
     });
 
     $("#chkFillPage").on("change", async () => { updateCropFrame(); if (hasResult()) { await process(); } });
+    // The format changes the PDF; the drawing itself only changes when it is cropped to the page.
+    $("input[name=paperFormat]").on("change", async () => {
+        updatePaperTexts();
+        updateCropFrame();
+        if (hasResult() && $("#chkFillPage").prop("checked")) { await process(); }
+    });
+    updatePaperTexts();
 
     // draggable crop frame (mouse, touch, pen) + arrow keys
     const frame = document.getElementById("cropFrame")!;

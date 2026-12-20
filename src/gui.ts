@@ -2,6 +2,7 @@
  * Module that provides function the GUI uses and updates the DOM accordingly
  */
 
+import { PaperFormat, PAPER_SIZES, isPaperFormat, printableRatio } from "./paper";
 import $ from "jquery";
 import { Tooltip } from "@materializecss/materialize";
 import { saveSvgAsPng } from "save-svg-as-png";
@@ -342,8 +343,25 @@ export function onImageReady() {
 
 let originalImage: HTMLCanvasElement | null = null;
 
-/** Printable A4 area (inside the PDF margins), as width / height. Kept in sync with pdfexport. */
-const A4_PRINTABLE_RATIO = (210 - 2 * 10) / (297 - 2 * 10);
+/** Paper format chosen in the sidebar. */
+export function paperFormat(): PaperFormat {
+    const v = $("input[name=paperFormat]:checked").val();
+    return isPaperFormat(v) ? v : "a4";
+}
+
+const PAPER_NOTES: Record<PaperFormat, string> = {
+    a3: "29,7 × 42 cm, deux fois plus grand qu’un A4 : plus de place pour les petites zones.",
+    a4: "21 × 29,7 cm, le format d’une feuille d’imprimante.",
+    a5: "14,8 × 21 cm, la moitié d’un A4.",
+    square: "21 × 21 cm, s’imprime sur une feuille A4 à recouper.",
+};
+
+/** Updates the texts that name the paper format. */
+export function updatePaperTexts() {
+    const f = paperFormat();
+    $("#paperNote").text(PAPER_NOTES[f]);
+    $("#fillPageFormat").text(PAPER_SIZES[f].label);
+}
 
 /** Where the crop sits along its free axis: 0 = left/top, 0.5 = centred, 1 = right/bottom. */
 const cropPos = { x: 0.5, y: 0.5 };
@@ -353,8 +371,8 @@ function cropRect() {
     const src = originalImage!;
     let sx = 0, sy = 0, sw = src.width, sh = src.height;
     if ($("#chkFillPage").prop("checked")) {
-        // portrait or landscape A4, whichever matches the photo
-        const target = src.width > src.height ? 1 / A4_PRINTABLE_RATIO : A4_PRINTABLE_RATIO;
+        // portrait or landscape page, whichever matches the photo
+        const target = printableRatio(paperFormat(), src.width > src.height);
         if (sw / sh > target) {
             sw = Math.round(sh * target);
             sx = Math.round((src.width - sw) * cropPos.x);
@@ -403,7 +421,7 @@ export function moveCropBy(dxPx: number, dyPx: number): boolean {
 }
 
 /**
- * Puts the original photo back on the working canvas, cropped to the A4 printable
+ * Puts the original photo back on the working canvas, cropped to the paper's printable
  * proportions (at the chosen position) when "Remplir la feuille" is ticked.
  */
 function prepareInputCanvas() {
@@ -522,7 +540,7 @@ export async function downloadPDF() {
         alert("Créez d’abord votre feuille.");
         return;
     }
-    doc.save("peinture-par-numeros.pdf");
+    doc.save("peinture-par-numeros-" + (paperFormat() === "square" ? "carre" : paperFormat()) + ".pdf");
 }
 
 export async function buildCurrentPdf() {
@@ -530,6 +548,7 @@ export async function buildCurrentPdf() {
     // jsPDF is large: load it only when a PDF is actually requested.
     const { buildPdf } = await import("./pdfexport");
     return buildPdf(processResult.facetResult, processResult.colorsByIndex, {
+        paper: paperFormat(),
         faintColor: lineGreyHex(),
         // Page 2 uses the same colour as the slider, like page 1 and the on-screen sheet.
         mapLineColor: lineGreyHex(),

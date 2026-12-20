@@ -102,9 +102,20 @@
                     </div>
                 </div>
 
+                <fieldset class="field paper-field">
+                    <legend>Format de la feuille</legend>
+                    <div class="paper-switch" role="radiogroup">
+                        <label><input type="radio" name="paperFormat" value="a3" /><span>A3</span></label>
+                        <label><input type="radio" name="paperFormat" value="a4" checked /><span>A4</span></label>
+                        <label><input type="radio" name="paperFormat" value="a5" /><span>A5</span></label>
+                        <label><input type="radio" name="paperFormat" value="square" /><span>Carré</span></label>
+                    </div>
+                    <small id="paperNote" class="hint">21 × 29,7 cm, le format d’une feuille d’imprimante.</small>
+                </fieldset>
+
                 <label class="check fill-page">
                     <input id="chkFillPage" type="checkbox" />
-                    <span>Remplir la feuille <small class="hint">(recadre la photo au format A4, le haut et le bas ou les côtés sont coupés)</small></span>
+                    <span>Remplir la feuille <small class="hint">(recadre la photo au format <span id="fillPageFormat">A4</span>, le haut et le bas ou les côtés sont coupés)</small></span>
                 </label>
 
                 <details class="advanced">
