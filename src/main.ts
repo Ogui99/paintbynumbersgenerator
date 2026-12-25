@@ -4,9 +4,9 @@ import "@materializecss/materialize/dist/css/materialize.css";
 import "material-icons/iconfont/material-icons.css";
 import {
     applyLineColorToPreview, applyPreset, downloadFinalPreview, downloadPalettePng, downloadPDF, downloadPNG, downloadSVG,
-    drawToInputCanvas, hasResult, loadExample, moveCropBy, onImageReady, PresetName, process, renderFinal, renderHintCard, showView,
+    drawToInputCanvas, hasResult, loadExample, moveCropBy, onImageReady, PresetName, process, renderFinal, showView,
     updateCropFrame, updatePaperTexts,
-    updateOutput, ViewName,
+    updateLayerTexts, updateOutput, ViewName,
 } from "./gui";
 import { Clipboard } from "./lib/clipboard";
 import { decodeImageFile } from "./imageloader";
@@ -123,7 +123,8 @@ $(document).ready(function () {
     $("#btnDownloadPDF").on("click", () => { void downloadPDF(); });
     $("#btnDownloadPreview").on("click", () => downloadFinalPreview());
     $("#chkWatercolourEffect").on("change", () => renderFinal());
-    $("#txtGreyThreshold").on("input change", () => renderHintCard());
+    // these change the labels on the sheet as well as the hint card
+    $("#chkLayers, #txtMaxLayers, #txtGreyThreshold").on("change", async () => { updateLayerTexts(); await updateOutput(); });
 
     $("#btnProcess").click(async function () {
         try {

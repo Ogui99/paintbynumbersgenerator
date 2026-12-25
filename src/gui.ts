@@ -9,6 +9,7 @@ import { saveSvgAsPng } from "save-svg-as-png";
 import { CancellationToken, IMap, RGB } from "./common";
 import { GUIProcessManager, ProcessResult, zoneLabel } from "./guiprocessmanager";
 import { buildHintGroups, defaultHintCardOptions, hintCardLines } from "./hintcard";
+import { buildLayerPlan, layerCardLines, layerIntro, layerLabel, LayerPlan, passLabels } from "./layers";
 import { renderFinalPreview } from "./finalpreview";
 import { usedColorIndices } from "./facetmanagement";
 import { ClusteringColorSpace, Settings } from "./settings";
@@ -188,7 +189,7 @@ export async function updateOutput() {
         const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, (progress) => {
             if (cancellationToken.isCancelled) { throw new Error("Cancelled"); }
             $("#statusSVGGenerate").css("width", Math.round(progress * 100) + "%");
-        }, lineColor);
+        }, lineColor, currentLabelOf());
         $("#svgContainer").empty().append(svg);
         $("#palette").empty().append(createPaletteHtml(processResult.colorsByIndex));
         Tooltip.init(document.querySelectorAll<HTMLElement>("#palette .color"));
@@ -200,10 +201,13 @@ export async function updateOutput() {
 }
 
 function createPaletteHtml(colorsByIndex: RGB[]) {
+    const labelOf = currentLabelOf();
     let html = "";
     for (let c: number = 0; c < colorsByIndex.length; c++) {
+        const label = labelOf(c);
+        if (label === "") { continue; } // colour that ended up in no zone
         const style = "background-color: " + `rgb(${colorsByIndex[c][0]},${colorsByIndex[c][1]},${colorsByIndex[c][2]})`;
-        html += `<div class="color" class="tooltipped" style="${style}" data-tooltip="${colorsByIndex[c][0]},${colorsByIndex[c][1]},${colorsByIndex[c][2]}">${zoneLabel(c)}</div>`;
+        html += `<div class="color" class="tooltipped" style="${style}" data-tooltip="${colorsByIndex[c][0]},${colorsByIndex[c][1]},${colorsByIndex[c][2]}">${label}</div>`;
     }
     return $(html);
 }
@@ -211,6 +215,7 @@ function createPaletteHtml(colorsByIndex: RGB[]) {
 export function downloadPalettePng() {
     if (processResult == null) { return; }
     const colorsByIndex: RGB[] = processResult.colorsByIndex;
+    const labelOf = currentLabelOf();
 
     const canvas = document.createElement("canvas");
 
@@ -238,7 +243,7 @@ export function downloadPalettePng() {
         ctx.strokeStyle = "#888";
         ctx.strokeRect(x, y, cellWidth, cellHeight - 20);
 
-        const nrText = zoneLabel(i) + "";
+        const nrText = labelOf(i);
         ctx.fillStyle = "black";
         ctx.strokeStyle = "#CCC";
         ctx.font = "20px Tahoma";
@@ -462,9 +467,9 @@ export function applyLineColorToPreview() {
 
 export type PresetName = "watercolour" | "classic";
 
-export const presets: Record<PresetName, { colours: number; minFacet: number; fill: boolean; grey: number; watercolourLook: boolean }> = {
-    watercolour: { colours: 10, minFacet: 150, fill: false, grey: 0xBB, watercolourLook: true },
-    classic: { colours: 16, minFacet: 20, fill: false, grey: 0x00, watercolourLook: false },
+export const presets: Record<PresetName, { colours: number; minFacet: number; fill: boolean; grey: number; watercolourLook: boolean; layers: boolean }> = {
+    watercolour: { colours: 10, minFacet: 150, fill: false, grey: 0xBB, watercolourLook: true, layers: true },
+    classic: { colours: 16, minFacet: 20, fill: false, grey: 0x00, watercolourLook: false, layers: false },
 };
 
 export function applyPreset(name: PresetName) {
@@ -476,7 +481,34 @@ export function applyPreset(name: PresetName) {
     $("#chkShowLabels").prop("checked", true);
     $("#rngLineGrey").val(p.grey);
     $("#chkWatercolourEffect").prop("checked", p.watercolourLook);
+    $("#chkLayers").prop("checked", p.layers);
+    updateLayerTexts();
     applyLineColorToPreview();
+}
+
+// ---------- layers mode ----------
+
+/** Mixes and layer counts for the current result, or null when the mode is off. */
+function currentLayerPlan(): LayerPlan | null {
+    if (processResult == null || !$("#chkLayers").prop("checked")) { return null; }
+    const max = Math.min(4, Math.max(2, parseInt($("#txtMaxLayers").val() + "") || 4));
+    return buildLayerPlan(processResult.colorsByIndex, usedColorIndices(processResult.facetResult), max, greyThreshold());
+}
+
+/** Text printed on the map for a palette index: "3", or "A2" in layers mode. */
+function currentLabelOf(): (colorIndex: number) => string {
+    const plan = currentLayerPlan();
+    return plan == null ? (i) => zoneLabel(i) + "" : (i) => layerLabel(plan, i);
+}
+
+/** Shows the texts that match the mode (PDF contents, explanation of the hint card). */
+export function updateLayerTexts() {
+    const on = $("#chkLayers").prop("checked");
+    $("#maxLayersField").prop("hidden", !on);
+    $("#pdfLayerPages").prop("hidden", !on);
+    $("#hintIntro").text(on
+        ? layerIntro.join(" ") + " Les couleurs elles-mêmes ne sont jamais montrées."
+        : "Les zones d’une même ligne sont des nuances d’une même famille de couleur, de la plus claire à la plus foncée. Les couleurs elles-mêmes ne sont jamais montrées.");
 }
 
 // ---------- result views ----------
@@ -526,6 +558,17 @@ function greyThreshold(): number {
 
 export function renderHintCard() {
     if (processResult == null) { return; }
+    const plan = currentLayerPlan();
+    const passes = $("#passList").empty();
+    $("#passSection").prop("hidden", plan == null);
+    if (plan != null) {
+        const card = $("#hintCard").empty();
+        for (const line of layerCardLines(plan)) { card.append($("<li>").text(line)); }
+        for (let p = 1; p <= plan.passes; p++) {
+            passes.append($("<li>").text(`Passage ${p}\u00a0: ${passLabels(plan, p).join(", ")}`));
+        }
+        return;
+    }
     const groups = buildHintGroups(processResult.colorsByIndex, usedColorIndices(processResult.facetResult), zoneLabel,
         { ...defaultHintCardOptions, neutralChroma: greyThreshold() });
     const list = $("#hintCard").empty();
@@ -555,7 +598,8 @@ export async function buildCurrentPdf() {
         mapLabelColor: lineGreyHex(),
         finalPreview: $("#chkPdfPreview").prop("checked") ? document.getElementById("finalPreview") as HTMLCanvasElement : null,
         labelFontSizePercent: parseInt($("#txtLabelFontSize").val() + "") || 50,
-        labelOf: zoneLabel,
+        labelOf: currentLabelOf(),
+        layerPlan: currentLayerPlan(),
         neutralChroma: greyThreshold(),
     });
 }

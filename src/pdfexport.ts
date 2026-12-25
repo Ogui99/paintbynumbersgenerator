@@ -3,12 +3,17 @@
  *   1. faint outlines only (the sheet to paint on)
  *   2. numbered map (reference)
  *   3. hint card
+ * and in layers mode:
+ *   4. one small map per pass, the zones to paint shaded
+ *   5. test strip
  */
 
 import { jsPDF } from "jspdf";
 import { RGB } from "./common";
 import { FacetResult, usedColorIndices } from "./facetmanagement";
 import { MAP_MARGIN, PAPER_SIZES, PaperFormat } from "./paper";
+import { labelSizeDivisor, zoneLabel } from "./guiprocessmanager";
+import { layerCardLines, layerIntro, LayerPlan, passLabels } from "./layers";
 import { buildHintGroups, defaultHintCardOptions, hintCardIntro, hintCardLines } from "./hintcard";
 
 export interface PdfOptions {
@@ -23,7 +28,9 @@ export interface PdfOptions {
     finalPreview?: HTMLCanvasElement | null;
     /** Label size, % of the largest circle that fits in a facet (same meaning as the on-screen option). */
     labelFontSizePercent: number;
-    labelOf: (colorIndex: number) => number;
+    labelOf: (colorIndex: number) => string;
+    /** Layers mode, or null for one number per colour. */
+    layerPlan: LayerPlan | null;
     /** LCh chroma below which a colour counts as a grey / near-neutral on the hint card. */
     neutralChroma: number;
 }
@@ -45,7 +52,8 @@ function fitImage(doc: jsPDF, w: number, h: number) {
     };
 }
 
-function drawOutlines(doc: jsPDF, facetResult: FacetResult, scale: number, ox: number, oy: number, color: string, lineWidthMm: number) {
+function drawOutlines(doc: jsPDF, facetResult: FacetResult, scale: number, ox: number, oy: number, color: string, lineWidthMm: number,
+                      fillOf?: (colorIndex: number) => string) {
     doc.setDrawColor(color);
     doc.setLineWidth(lineWidthMm);
     doc.setLineJoin("round");
@@ -70,7 +78,13 @@ function drawOutlines(doc: jsPDF, facetResult: FacetResult, scale: number, ox: n
             ] });
         }
         ops.push({ op: "h", c: [] });
-        doc.path(ops).stroke();
+        if (fillOf == null) {
+            doc.path(ops).stroke();
+        } else {
+            // Zones inside another one come later in the list, so they are painted over it.
+            doc.setFillColor(fillOf(f.color));
+            doc.path(ops).fillStroke();
+        }
     }
 }
 
@@ -79,10 +93,10 @@ function drawLabels(doc: jsPDF, facetResult: FacetResult, scale: number, ox: num
     doc.setFont("helvetica", "normal");
     for (const f of facetResult.facets) {
         if (f == null || f.borderSegments.length === 0 || f.labelBounds == null) { continue; }
-        const text = opts.labelOf(f.color) + "";
+        const text = opts.labelOf(f.color);
         const b = f.labelBounds;
         const boxMm = Math.min(b.width, b.height) * scale;
-        const sizeMm = boxMm * (opts.labelFontSizePercent / 100) / text.length;
+        const sizeMm = boxMm * (opts.labelFontSizePercent / 100) / labelSizeDivisor(text);
         if (sizeMm <= 0) { continue; }
         doc.setFontSize(Math.max(2.5, sizeMm * PT_PER_MM));
         doc.text(text, ox + (b.minX + b.width / 2) * scale, oy + (b.minY + b.height / 2) * scale,
@@ -116,9 +130,9 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
     // Page 3: hint card
     doc.addPage(format, "portrait");
     {
-        const groups = buildHintGroups(colorsByIndex, usedColorIndices(facetResult), opts.labelOf,
-            { ...defaultHintCardOptions, neutralChroma: opts.neutralChroma });
-        const lines = hintCardLines(groups);
+        const lines = opts.layerPlan != null ? layerCardLines(opts.layerPlan)
+            : hintCardLines(buildHintGroups(colorsByIndex, usedColorIndices(facetResult), (i) => zoneLabel(i),
+                { ...defaultHintCardOptions, neutralChroma: opts.neutralChroma }));
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
         let y = MARGIN + 10;
@@ -130,7 +144,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
         doc.setTextColor("#444444");
         doc.setFont("helvetica", "normal");
         doc.setFontSize(10);
-        for (const l of hintCardIntro) { doc.text(l, MARGIN, y); y += 5; }
+        for (const l of opts.layerPlan != null ? layerIntro : hintCardIntro) { doc.text(l, MARGIN, y); y += 5; }
         y += 6;
         doc.setTextColor("#111111");
         doc.setFontSize(13);
@@ -175,7 +189,90 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
         addFooter(doc);
     }
 
+    if (opts.layerPlan != null && opts.layerPlan.passes > 0) {
+        doc.addPage(format, "portrait");
+        drawPassGuide(doc, facetResult, opts.layerPlan);
+        doc.addPage(format, "portrait");
+        drawTestStrip(doc, opts.layerPlan);
+    }
+
     return doc;
+}
+
+/** Page title and a short explanation. Returns the y where the content can start. */
+function pageHeading(doc: jsPDF, title: string, text: string): number {
+    let y = MARGIN + 6;
+    doc.setTextColor("#1b5e20");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text(title, MARGIN, y);
+    y += 7;
+    doc.setTextColor("#444444");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    const wrapped = doc.splitTextToSize(text, doc.internal.pageSize.getWidth() - 2 * MARGIN) as string[];
+    doc.text(wrapped, MARGIN, y);
+    return y + wrapped.length * 4.5 + 2;
+}
+
+/** One small map per pass: the zones that get a layer are grey, the others stay white. */
+function drawPassGuide(doc: jsPDF, facetResult: FacetResult, plan: LayerPlan) {
+    const top = pageHeading(doc, "Guide des passages",
+        "À chaque passage, posez une couche sur les zones grises, avec le mélange indiqué par la lettre sur la carte. Laissez sécher avant le passage suivant.");
+    const gap = 6;
+    const captionH = 14;
+    const availW = doc.internal.pageSize.getWidth() - 2 * MARGIN;
+    const availH = doc.internal.pageSize.getHeight() - MARGIN - top;
+    // one or two columns, whichever gives the larger maps
+    const layout = [1, 2].map((cols) => {
+        const rows = Math.ceil(plan.passes / cols);
+        const cellW = (availW - (cols - 1) * gap) / cols;
+        const cellH = (availH - (rows - 1) * gap) / rows;
+        return { cols, cellW, cellH, scale: Math.min(cellW / facetResult.width, (cellH - captionH) / facetResult.height) };
+    }).reduce((a, b) => b.scale > a.scale ? b : a);
+    const { cols, cellW, cellH, scale } = layout;
+    for (let pass = 1; pass <= plan.passes; pass++) {
+        const x = MARGIN + ((pass - 1) % cols) * (cellW + gap);
+        const y = top + Math.floor((pass - 1) / cols) * (cellH + gap);
+        doc.setTextColor("#111111");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.text(`Passage ${pass}`, x, y + 4);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.text((doc.splitTextToSize(passLabels(plan, pass).join(", "), cellW) as string[]).slice(0, 2), x, y + 8);
+        drawOutlines(doc, facetResult, scale, x, y + captionH, "#8a8a8a", 0.08,
+            (c) => (plan.byColor.get(c)?.layers ?? 0) >= pass ? "#bdbdbd" : "#ffffff");
+    }
+}
+
+/** Empty boxes to try every mix with 1..n layers on the real paper. */
+function drawTestStrip(doc: jsPDF, plan: LayerPlan) {
+    const top = pageHeading(doc, "Bande de test",
+        "Imprimez cette page sur votre papier aquarelle. Posez 1 couche dans la première case, 2 dans la deuxième, etc., en laissant sécher entre chaque. "
+        + "Si les cases d’une ligne se ressemblent trop, ajoutez du pigment au mélange ; si la dernière est trop sombre, ajoutez de l’eau.") + 8;
+    const labelW = 12;
+    const gap = 3;
+    const availW = doc.internal.pageSize.getWidth() - 2 * MARGIN - labelW;
+    const availH = doc.internal.pageSize.getHeight() - MARGIN - top;
+    const boxW = (availW - (plan.passes - 1) * gap) / plan.passes;
+    const boxH = Math.min(24, (availH - (plan.mixes.length - 1) * gap) / plan.mixes.length);
+    doc.setDrawColor("#aaaaaa");
+    doc.setLineWidth(0.2);
+    doc.setFontSize(9);
+    doc.setTextColor("#444444");
+    for (let n = 1; n <= plan.passes; n++) {
+        doc.text(n === 1 ? "1 couche" : `${n} couches`, MARGIN + labelW + (n - 1) * (boxW + gap), top - 2);
+    }
+    plan.mixes.forEach((m, row) => {
+        const y = top + row * (boxH + gap);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.text(m.letter, MARGIN, y + boxH / 2, { baseline: "middle" });
+        for (let n = 1; n <= Math.max(...m.layers); n++) {
+            doc.rect(MARGIN + labelW + (n - 1) * (boxW + gap), y, boxW, boxH, "S");
+        }
+    });
 }
 
 function addFooter(doc: jsPDF) {

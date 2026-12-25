@@ -21,6 +21,11 @@ export function zoneLabel(colorIndex: number): number {
     return colorIndex + 1;
 }
 
+/** How much to shrink a label so that several characters still fit in the zone. */
+export function labelSizeDivisor(text: string): number {
+    return text.length <= 1 ? 1 : text.length * 0.7;
+}
+
 export class ProcessResult {
     public facetResult!: FacetResult;
     public colorsByIndex!: RGB[];
@@ -300,7 +305,7 @@ export class GUIProcessManager {
     /**
      *  Creates a vector based SVG image of the facets with the given configuration
      */
-    public static async createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 50, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null, strokeColor: string = "#000") {
+    public static async createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 50, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null, strokeColor: string = "#000", labelOf: (colorIndex: number) => string = (i) => zoneLabel(i) + "") {
         const xmlns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(xmlns, "svg");
         svg.setAttribute("width", sizeMultiplier * facetResult.width + "");
@@ -393,9 +398,8 @@ export class GUIProcessManager {
                 if (addColorLabels) {
                     const txt = document.createElementNS(xmlns, "text");
                     txt.setAttribute("font-family", "Tahoma");
-                    const labelText = zoneLabel(f.color) + "";
-                    const nrOfDigits = labelText.length;
-                    txt.setAttribute("font-size", (fontSize / nrOfDigits) + "");
+                    const labelText = labelOf(f.color);
+                    txt.setAttribute("font-size", (fontSize / labelSizeDivisor(labelText)) + "");
                     txt.setAttribute("dominant-baseline", "middle");
                     txt.setAttribute("text-anchor", "middle");
                     txt.setAttribute("fill", fontColor);

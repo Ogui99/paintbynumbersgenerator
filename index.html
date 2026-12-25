@@ -102,6 +102,15 @@
                     </div>
                 </div>
 
+                <label class="check fill-page">
+                    <input id="chkLayers" type="checkbox" checked />
+                    <span>Mode couches <small class="hint">(A1, A2, A3&nbsp;: même mélange, 1, 2 ou 3 couches)</small></span>
+                </label>
+                <div class="field" id="maxLayersField">
+                    <label for="txtMaxLayers">Nombre maximum de couches (2 à 4)</label>
+                    <input id="txtMaxLayers" type="number" value="4" min="2" max="4" step="1">
+                </div>
+
                 <fieldset class="field paper-field">
                     <legend>Format de la feuille</legend>
                     <div class="paper-switch" role="radiogroup">
@@ -266,13 +275,18 @@
                 </div>
 
                 <div class="view" data-view="hints" hidden>
-                    <p class="hint">Les zones d’une même ligne sont des nuances d’une même famille de couleur, de la plus claire à la plus foncée. Les couleurs elles-mêmes ne sont jamais montrées.</p>
+                    <p class="hint" id="hintIntro">Les zones d’une même ligne sont des nuances d’une même famille de couleur, de la plus claire à la plus foncée. Les couleurs elles-mêmes ne sont jamais montrées.</p>
                     <ol id="hintCard" class="hint-card"></ol>
+                    <div id="passSection" hidden>
+                        <h3>Ordre des passages</h3>
+                        <p class="hint">À chaque passage, posez une couche sur les zones citées, puis laissez sécher.</p>
+                        <ol id="passList" class="hint-card"></ol>
+                    </div>
                 </div>
 
                 <div class="downloads">
                     <button type="button" class="btn" id="btnDownloadPDF">
-                        <i class="material-icons left" aria-hidden="true">picture_as_pdf</i>PDF à imprimer (3&nbsp;pages)</button>
+                        <i class="material-icons left" aria-hidden="true">picture_as_pdf</i>PDF à imprimer</button>
                     <button type="button" class="btn btn-tonal" id="btnDownloadPreview">
                         <i class="material-icons left" aria-hidden="true">download</i>Aperçu final (PNG)</button>
                     <div class="more-downloads">
@@ -286,7 +300,7 @@
                     <input id="chkPdfPreview" type="checkbox" />
                     <span>Ajouter l’aperçu final sur la page des indices du PDF</span>
                 </label>
-                <p class="hint small">Le PDF contient&nbsp;: 1) les contours légers sur lesquels peindre, 2) la carte numérotée, 3) la carte d’indices (avec l’aperçu final si vous cochez la case). Les traits et numéros des pages 1 et 2 prennent la couleur choisie avec le curseur.</p>
+                <p class="hint small">Le PDF contient&nbsp;: 1) les contours légers sur lesquels peindre, 2) la carte numérotée, 3) la carte d’indices (avec l’aperçu final si vous cochez la case)<span id="pdfLayerPages" hidden>, 4) une petite carte par passage, 5) une bande de test à peindre avant de commencer</span>. Les traits et numéros des pages 1 et 2 prennent la couleur choisie avec le curseur.</p>
             </div>
 
             <details class="tech">
