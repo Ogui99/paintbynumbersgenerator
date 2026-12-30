@@ -270,7 +270,18 @@
                         <label class="check"><input id="chkWatercolourEffect" type="checkbox" checked="checked" /><span>Effet aquarelle</span></label>
                         <span class="hint">Une idée du tableau une fois peint. Les vraies couleurs dépendront de vos mélanges.</span>
                     </div>
-                    <h3>Palette</h3>
+                    <div class="field marker-field">
+                        <label for="selMarkers">Refaire cet exemple avec de vrais feutres</label>
+                        <select id="selMarkers" class="browser-default">
+                            <option value="">Non, garder les couleurs de la photo</option>
+                            <option value="kahuku48">Ohuhu Kahuku, 48 couleurs</option>
+                            <option value="kahuku72">Ohuhu Kahuku, 72 couleurs</option>
+                            <option value="kahuku120">Ohuhu Kahuku, 120 couleurs</option>
+                            <option value="posca">Posca</option>
+                        </select>
+                        <p id="markerNote" class="hint small" hidden>Un exemple parmi d’autres&nbsp;: vous restez libre de vos couleurs. Références les plus proches, d’après des photos de nuanciers&nbsp;; faites un essai sur papier. La carte d’indices ne change pas.</p>
+                    </div>
+                    <h3 id="paletteTitle">Palette</h3>
                     <div id="palette" class="palette"></div>
                 </div>
 
@@ -298,7 +309,7 @@
                 </div>
                 <label class="check pdf-option">
                     <input id="chkPdfPreview" type="checkbox" />
-                    <span>Ajouter l’aperçu final sur la page des indices du PDF</span>
+                    <span>Ajouter l’aperçu final sur la page des indices du PDF<span id="pdfMarkerNote" hidden>, avec les références des feutres</span></span>
                 </label>
                 <p class="hint small">Le PDF contient&nbsp;: 1) les contours légers sur lesquels peindre, 2) la carte numérotée, 3) la carte d’indices (avec l’aperçu final si vous cochez la case)<span id="pdfLayerPages" hidden>, 4) une petite carte par passage, 5) une bande de test à peindre avant de commencer</span>. Les traits et numéros des pages 1 et 2 prennent la couleur choisie avec le curseur.</p>
             </div>

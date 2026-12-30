@@ -10,6 +10,8 @@ import { CancellationToken, IMap, RGB } from "./common";
 import { GUIProcessManager, ProcessResult, zoneLabel } from "./guiprocessmanager";
 import { buildHintGroups, defaultHintCardOptions, hintCardLines } from "./hintcard";
 import { buildLayerPlan, layerCardLines, layerIntro, layerLabel, LayerPlan, passLabels } from "./layers";
+import { MarkerMatch, matchMarkers } from "./markermatch";
+import { isMarkerSetId, MARKER_SETS, MarkerLegendEntry, MarkerSetId } from "./markers";
 import { renderFinalPreview } from "./finalpreview";
 import { usedColorIndices } from "./facetmanagement";
 import { ClusteringColorSpace, Settings } from "./settings";
@@ -191,8 +193,6 @@ export async function updateOutput() {
             $("#statusSVGGenerate").css("width", Math.round(progress * 100) + "%");
         }, lineColor, currentLabelOf());
         $("#svgContainer").empty().append(svg);
-        $("#palette").empty().append(createPaletteHtml(processResult.colorsByIndex));
-        Tooltip.init(document.querySelectorAll<HTMLElement>("#palette .color"));
         renderHintCard();
         renderFinal();
         $(".status").removeClass("active");
@@ -214,7 +214,8 @@ function createPaletteHtml(colorsByIndex: RGB[]) {
 
 export function downloadPalettePng() {
     if (processResult == null) { return; }
-    const colorsByIndex: RGB[] = processResult.colorsByIndex;
+    const markers = currentMarkers();
+    const colorsByIndex: RGB[] = exampleColors(markers);
     const labelOf = currentLabelOf();
 
     const canvas = document.createElement("canvas");
@@ -254,7 +255,7 @@ export function downloadPalettePng() {
         ctx.lineWidth = 1;
 
         ctx.font = "10px Tahoma";
-        const rgbText = "RVB : " + Math.floor(color[0]) + "," + Math.floor(color[1]) + "," + Math.floor(color[2]);
+        const rgbText = markers?.get(i)?.marker.code ?? "RVB : " + Math.floor(color[0]) + "," + Math.floor(color[1]) + "," + Math.floor(color[2]);
         const rgbTextSize = ctx.measureText(rgbText);
         ctx.fillStyle = "black";
         ctx.fillText(rgbText, x + cellWidth / 2 - rgbTextSize.width / 2, y + cellHeight - 10);
@@ -524,15 +525,65 @@ export function showView(view: ViewName) {
     $(".view").each((_, v) => { v.hidden = v.dataset.view !== view; });
 }
 
-/** Preview of the finished painting, at twice the processed image size. */
+/** Closest real marker per palette index for the example, or null when no marker set is chosen. */
+function currentMarkers(): Map<number, MarkerMatch> | null {
+    const id = $("#selMarkers").val();
+    if (processResult == null || !isMarkerSetId(id)) { return null; }
+    const colors = processResult.colorsByIndex;
+    const used = usedColorIndices(processResult.facetResult);
+    const matches = matchMarkers(used.map((i) => colors[i]), MARKER_SETS[id].markers);
+    return new Map(used.map((i, k) => [i, matches[k]]));
+}
+
+/** One legend entry per marker, with every zone label that uses it. */
+function markerLegend(markers: Map<number, MarkerMatch>): MarkerLegendEntry[] {
+    const labelOf = currentLabelOf();
+    const byCode = new Map<string, MarkerLegendEntry>();
+    for (const [index, { marker, deltaE }] of markers) {
+        const entry = byCode.get(marker.code) ?? { code: marker.code, name: marker.name, rgb: marker.rgb, zones: [], approximate: false };
+        entry.zones.push(labelOf(index));
+        entry.approximate ||= deltaE > 12;
+        byCode.set(marker.code, entry);
+    }
+    return [...byCode.values()];
+}
+
+function renderPalette(markers: Map<number, MarkerMatch> | null) {
+    const box = $("#palette").empty().toggleClass("marker-legend", markers != null);
+    $("#paletteTitle").text(markers == null ? "Palette" : "Feutres utilisés dans l’exemple");
+    if (markers == null) {
+        box.append(createPaletteHtml(processResult!.colorsByIndex));
+        Tooltip.init(document.querySelectorAll<HTMLElement>("#palette .color"));
+        return;
+    }
+    for (const m of markerLegend(markers)) {
+        box.append($("<div class='marker'>").append(
+            $("<span class='marker-swatch'>").css("background-color", `rgb(${m.rgb.join(",")})`),
+            $("<span>").append(
+                $("<strong>").text(m.code), m.name === "" ? "" : ` ${m.name}`,
+                $("<small>").text((m.zones.length > 1 ? "Zones " : "Zone ") + m.zones.join(", ") + (m.approximate ? " · teinte approchante" : "")))));
+    }
+}
+
+/** Preview of the finished painting, at twice the processed image size, and the colours it uses. */
 export function renderFinal() {
+    const markers = currentMarkers();
+    $("#markerNote, #pdfMarkerNote").prop("hidden", $("#selMarkers").val() === "");
+    // acrylic markers are opaque: the watercolour look makes no sense with them
+    $("#chkWatercolourEffect").prop("disabled", $("#selMarkers").val() !== "");
     if (processResult == null) { return; }
+    renderPalette(markers);
     renderFinalPreview(document.getElementById("finalPreview") as HTMLCanvasElement,
-        processResult.facetResult, processResult.colorsByIndex, {
+        processResult.facetResult, exampleColors(markers), {
             scale: 2,
-            watercolour: $("#chkWatercolourEffect").prop("checked"),
+            watercolour: markers == null && $("#chkWatercolourEffect").prop("checked"),
             lineColor: lineGreyHex(),
         });
+}
+
+/** Palette of the example: the photo's colours, or those of the chosen markers. */
+function exampleColors(markers: Map<number, MarkerMatch> | null): RGB[] {
+    return processResult!.colorsByIndex.map((c, i) => markers?.get(i)?.marker.rgb ?? c);
 }
 
 export function downloadFinalPreview() {
@@ -590,6 +641,7 @@ export async function buildCurrentPdf() {
     if (processResult == null) { return null; }
     // jsPDF is large: load it only when a PDF is actually requested.
     const { buildPdf } = await import("./pdfexport");
+    const markers = currentMarkers();
     return buildPdf(processResult.facetResult, processResult.colorsByIndex, {
         paper: paperFormat(),
         faintColor: lineGreyHex(),
@@ -598,6 +650,7 @@ export async function buildCurrentPdf() {
         mapLabelColor: lineGreyHex(),
         finalPreview: $("#chkPdfPreview").prop("checked") ? document.getElementById("finalPreview") as HTMLCanvasElement : null,
         labelFontSizePercent: parseInt($("#txtLabelFontSize").val() + "") || 50,
+        markerLegend: markers == null ? null : { title: MARKER_SETS[$("#selMarkers").val() as MarkerSetId].label, entries: markerLegend(markers) },
         labelOf: currentLabelOf(),
         layerPlan: currentLayerPlan(),
         neutralChroma: greyThreshold(),

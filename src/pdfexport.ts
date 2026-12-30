@@ -13,6 +13,7 @@ import { RGB } from "./common";
 import { FacetResult, usedColorIndices } from "./facetmanagement";
 import { MAP_MARGIN, PAPER_SIZES, PaperFormat } from "./paper";
 import { labelSizeDivisor, zoneLabel } from "./guiprocessmanager";
+import { MarkerLegendEntry } from "./markers";
 import { layerCardLines, layerIntro, LayerPlan, passLabels } from "./layers";
 import { buildHintGroups, defaultHintCardOptions, hintCardIntro, hintCardLines } from "./hintcard";
 
@@ -26,6 +27,8 @@ export interface PdfOptions {
     mapLabelColor: string;
     /** If given, the finished-painting preview is added under the hint card. */
     finalPreview?: HTMLCanvasElement | null;
+    /** Markers used in that preview. Only printed next to it, so the hint card itself gives nothing away. */
+    markerLegend: { title: string; entries: MarkerLegendEntry[] } | null;
     /** Label size, % of the largest circle that fits in a facet (same meaning as the on-screen option). */
     labelFontSizePercent: number;
     labelOf: (colorIndex: number) => string;
@@ -162,7 +165,8 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
 
         if (opts.finalPreview != null && opts.finalPreview.width > 0) {
             const footerSpace = 14;
-            const minHeight = 70;
+            const legendH = opts.markerLegend == null ? 0 : markerLegendHeight(doc, opts.markerLegend.entries);
+            const minHeight = 70 + legendH;
             let top = y + 6;
             if (pageH - MARGIN - footerSpace - (top + 8) < minHeight) {
                 addFooter(doc);
@@ -175,7 +179,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
             doc.text("Aperçu du résultat final", MARGIN, top);
             const imgTop = top + 5;
             const availW = pageW - 2 * MARGIN;
-            const availH = pageH - MARGIN - footerSpace - imgTop;
+            const availH = pageH - MARGIN - footerSpace - imgTop - legendH;
             const c = opts.finalPreview;
             const k = Math.min(availW / c.width, availH / c.height);
             const w = c.width * k, h = c.height * k;
@@ -185,6 +189,7 @@ export function buildPdf(facetResult: FacetResult, colorsByIndex: RGB[], opts: P
             doc.setDrawColor("#cccccc");
             doc.setLineWidth(0.2);
             doc.rect(x, imgTop, w, h, "S");
+            if (opts.markerLegend != null) { drawMarkerLegend(doc, opts.markerLegend, imgTop + h); }
         }
         addFooter(doc);
     }
@@ -272,6 +277,38 @@ function drawTestStrip(doc: jsPDF, plan: LayerPlan) {
         for (let n = 1; n <= Math.max(...m.layers); n++) {
             doc.rect(MARGIN + labelW + (n - 1) * (boxW + gap), y, boxW, boxH, "S");
         }
+    });
+}
+
+const LEGEND_ROW = 8;
+const legendColumns = (doc: jsPDF) => Math.max(2, Math.floor((doc.internal.pageSize.getWidth() - 2 * MARGIN) / 45));
+
+function markerLegendHeight(doc: jsPDF, entries: MarkerLegendEntry[]): number {
+    return 9 + Math.ceil(entries.length / legendColumns(doc)) * LEGEND_ROW;
+}
+
+function drawMarkerLegend(doc: jsPDF, legend: { title: string; entries: MarkerLegendEntry[] }, top: number) {
+    const cols = legendColumns(doc);
+    const colW = (doc.internal.pageSize.getWidth() - 2 * MARGIN) / cols;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor("#444444");
+    doc.text(`Feutres de l’exemple : ${legend.title}. Références les plus proches, à titre indicatif.`, MARGIN, top + 5);
+    legend.entries.forEach((m, i) => {
+        const x = MARGIN + (i % cols) * colW;
+        const y = top + 8 + Math.floor(i / cols) * LEGEND_ROW;
+        doc.setFillColor(m.rgb[0], m.rgb[1], m.rgb[2]);
+        doc.setDrawColor("#999999");
+        doc.setLineWidth(0.1);
+        doc.rect(x, y, 6, 6, "FD");
+        doc.setTextColor("#111111");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.text(`${m.code} ${m.name}`.trim(), x + 7.5, y + 2.5);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        const zones = (m.zones.length > 1 ? "Zones " : "Zone ") + m.zones.join(", ");
+        doc.text((doc.splitTextToSize(zones, colW - 9) as string[])[0], x + 7.5, y + 5.6);
     });
 }
 

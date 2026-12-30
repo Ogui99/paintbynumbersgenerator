@@ -122,7 +122,7 @@ $(document).ready(function () {
 
     $("#btnDownloadPDF").on("click", () => { void downloadPDF(); });
     $("#btnDownloadPreview").on("click", () => downloadFinalPreview());
-    $("#chkWatercolourEffect").on("change", () => renderFinal());
+    $("#chkWatercolourEffect, #selMarkers").on("change", () => renderFinal());
     // these change the labels on the sheet as well as the hint card
     $("#chkLayers, #txtMaxLayers, #txtGreyThreshold").on("change", async () => { updateLayerTexts(); await updateOutput(); });
 
